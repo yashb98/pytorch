@@ -22,6 +22,7 @@ from torch.testing._internal.common_dtype import (
 )
 from torch.testing._internal.common_utils import (
     IS_JETSON,
+    parametrize,
     run_tests,
     skipIfTorchDynamo,
     TEST_WITH_ROCM,
@@ -596,6 +597,24 @@ class TestTorchDlPack(TestCase):
             BufferError, f"Unsupported device_type: {int(dl_device_type)}"
         ):
             inp.__dlpack__(max_version=(1, 0), dl_device=(dl_device_type, 0))
+
+    @skipMeta
+    @onlyCPU
+    @parametrize("max_version", [None, (1, 0)])
+    def test_dlpack_copy_false_cross_device_error(self, device, max_version):
+        inp = make_tensor((5,), dtype=torch.float32, device=device)
+        dl_device_type = (
+            DLDeviceType.kDLROCM if TEST_WITH_ROCM else DLDeviceType.kDLCUDA
+        )
+
+        with self.assertRaisesRegex(
+            BufferError, r"cannot move .* tensor from cpu to .* without copying"
+        ):
+            inp.__dlpack__(
+                max_version=max_version,
+                dl_device=(dl_device_type, 0),
+                copy=False,
+            )
 
     @skipMeta
     @onlyCPU
